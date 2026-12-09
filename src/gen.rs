@@ -749,6 +749,17 @@ fn gen_method_item(
         }
     };
 
+    if let ProxyType::Box | ProxyType::Rc | ProxyType::Arc = proxy_type {
+        if let ReturnType::Type(_, ty) = &item.sig.output {
+            match &**ty {
+                Type::Path(p) if p.path.is_ident("Self") => {
+                    return Ok(quote! { #(#attrs)* #sig { Self::new(#body) }});
+                }
+                _ => {}
+            }
+        }
+    }
+
     // Combine body with signature
     Ok(quote! { #(#attrs)* #sig { #body }})
 }
