@@ -749,6 +749,13 @@ fn gen_method_item(
         }
     };
 
+    // `Self` return where the proxy type has a constructor to wrap the inner value.
+    if is_self_return(&item.sig) {
+        if let Some(ctor) = proxy_type_ctor(proxy_type) {
+            return Ok(quote! { #(#attrs)* #sig { Self::#ctor(#body) }});
+        }
+    }
+
     // Combine body with signature
     Ok(quote! { #(#attrs)* #sig { #body }})
 }
@@ -953,4 +960,24 @@ fn filter_attrs(attrs: &[Attribute]) -> Vec<Attribute> {
         .filter(|attr| attr.path().is_ident("cfg"))
         .cloned()
         .collect()
+}
+
+// Checks if the given signature is a method that returns `Self`.
+fn is_self_return(sig: &Signature) -> bool {
+    if let ReturnType::Type(_, ty) = &sig.output {
+        if let Type::Path(p) = &**ty {
+            return p.path.is_ident("Self");
+        }
+    }
+    false
+}
+
+// Check if the target proxy type has a constructor `T -> Self<T>`
+fn proxy_type_ctor(proxy_type: &ProxyType) -> Option<Ident> {
+    match proxy_type {
+        ProxyType::Box | ProxyType::Rc | ProxyType::Arc => {
+            Some(Ident::new("new", Span2::call_site()))
+        }
+        _ => None,
+    }
 }
